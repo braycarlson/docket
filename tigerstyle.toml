@@ -1,0 +1,7 @@
+extend-exclude = [
+    ".zig-cache/**",
+    "web/**",
+    "zig-out/**",
+]
+preview = true
+select = ["ALL"]

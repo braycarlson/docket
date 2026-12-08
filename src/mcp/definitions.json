@@ -1,0 +1,236 @@
+[
+    {
+        "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+        },
+        "description": "Add a comment to an issue.",
+        "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+                "body": {
+                    "description": "Plain sentences, at most 1000 characters.",
+                    "type": "string"
+                },
+                "key": {
+                    "description": "Issue key, such as WEB-12.",
+                    "type": "string"
+                }
+            },
+            "required": ["body", "key"],
+            "type": "object"
+        },
+        "name": "comment_add",
+        "title": "Comment on an issue"
+    },
+    {
+        "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+        },
+        "description": "Create an issue and return its line.",
+        "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+                "blocked_by": {
+                    "description": "Keys of the issues that block this one.",
+                    "items": {"type": "string"},
+                    "type": "array"
+                },
+                "description": {
+                    "description": "Plain sentences, at most 1000 characters.",
+                    "type": "string"
+                },
+                "estimate": {
+                    "description": "Quarter hours, such as 1.5h or 45m.",
+                    "type": "string"
+                },
+                "labels": {
+                    "description": "Names of existing labels.",
+                    "items": {"type": "string"},
+                    "type": "array"
+                },
+                "parent": {
+                    "description": "Key of the parent issue, in the same project.",
+                    "type": "string"
+                },
+                "priority": {
+                    "description": "Defaults to none.",
+                    "enum": ["urgent", "high", "medium", "low", "none"],
+                    "type": "string"
+                },
+                "project": {
+                    "description": "Project key, such as WEB.",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Defaults to todo.",
+                    "enum": ["backlog", "todo", "in_progress", "in_review", "done", "canceled"],
+                    "type": "string"
+                },
+                "title": {
+                    "description": "One line, at most 72 characters, with no trailing period.",
+                    "type": "string"
+                }
+            },
+            "required": ["project", "title"],
+            "type": "object"
+        },
+        "name": "issue_create",
+        "title": "Create an issue"
+    },
+    {
+        "annotations": {
+            "openWorldHint": false,
+            "readOnlyHint": true
+        },
+        "description": "Show an issue with its description, relations, and latest comments.",
+        "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+                "key": {
+                    "description": "Issue key, such as WEB-12.",
+                    "type": "string"
+                }
+            },
+            "required": ["key"],
+            "type": "object"
+        },
+        "name": "issue_get",
+        "title": "Show an issue"
+    },
+    {
+        "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
+        },
+        "description": "Change the fields you pass and leave the rest as they are.",
+        "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+                "blocked_by": {
+                    "description": "Replaces the blockers.",
+                    "items": {"type": "string"},
+                    "type": "array"
+                },
+                "description": {
+                    "description": "Plain sentences, at most 1000 characters.",
+                    "type": "string"
+                },
+                "estimate": {
+                    "description": "Quarter hours, such as 1.5h, or null to clear it.",
+                    "type": ["string", "null"]
+                },
+                "key": {
+                    "description": "Issue key, such as WEB-12.",
+                    "type": "string"
+                },
+                "labels": {
+                    "description": "Replaces the labels.",
+                    "items": {"type": "string"},
+                    "type": "array"
+                },
+                "parent": {
+                    "description": "Parent issue key, or null to clear it.",
+                    "type": ["string", "null"]
+                },
+                "priority": {
+                    "enum": ["urgent", "high", "medium", "low", "none"],
+                    "type": "string"
+                },
+                "status": {
+                    "enum": ["backlog", "todo", "in_progress", "in_review", "done", "canceled"],
+                    "type": "string"
+                },
+                "title": {
+                    "description": "One line, at most 72 characters, with no trailing period.",
+                    "type": "string"
+                }
+            },
+            "required": ["key"],
+            "type": "object"
+        },
+        "name": "issue_update",
+        "title": "Change an issue"
+    },
+    {
+        "annotations": {
+            "openWorldHint": false,
+            "readOnlyHint": true
+        },
+        "description": "List issues, one line each, in the order the board shows them.",
+        "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+                "limit": {
+                    "description": "Defaults to 50.",
+                    "maximum": 200,
+                    "minimum": 1,
+                    "type": "integer"
+                },
+                "project": {
+                    "description": "Project key, such as WEB.",
+                    "type": "string"
+                },
+                "query": {
+                    "description": "Text in the key or title, or a label name.",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Defaults to open.",
+                    "enum": ["open", "closed", "all", "backlog", "todo", "in_progress", "in_review", "done", "canceled"],
+                    "type": "string"
+                }
+            },
+            "type": "object"
+        },
+        "name": "issues_list",
+        "title": "List issues"
+    },
+    {
+        "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+        },
+        "description": "Create a project.",
+        "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+                "key": {
+                    "description": "2 to 6 capital letters or digits, starting with a letter.",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "At most 40 characters.",
+                    "type": "string"
+                }
+            },
+            "required": ["key", "name"],
+            "type": "object"
+        },
+        "name": "project_create",
+        "title": "Create a project"
+    },
+    {
+        "annotations": {
+            "openWorldHint": false,
+            "readOnlyHint": true
+        },
+        "description": "List the projects with their open and closed counts, and the labels.",
+        "inputSchema": {
+            "additionalProperties": false,
+            "properties": {},
+            "type": "object"
+        },
+        "name": "projects_list",
+        "title": "List projects"
+    }
+]

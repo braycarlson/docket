@@ -1,0 +1,24 @@
+.{
+    .name = .docket,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.17.1",
+    .fingerprint = 0x1b365a9831bcefc7,
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tools",
+        "vectors",
+    },
+    .dependencies = .{
+        .bounded = .{
+            .path = "../bounded-zig",
+        },
+        .celeste_zig = .{
+            .path = "../celeste-zig",
+        },
+        .json = .{
+            .path = "../json-zig",
+        },
+    },
+}
