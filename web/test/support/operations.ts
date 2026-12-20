@@ -45,6 +45,10 @@ export type Operation =
     }
     | {
         readonly key: ProjectKey
+        readonly kind: 'project_delete'
+    }
+    | {
+        readonly key: ProjectKey
         readonly kind: 'project_rename'
         readonly name: string
     }
@@ -64,6 +68,7 @@ export type Operation =
 
 
 const ISSUE_NUMBER_MISSING = 999
+const PROJECT_DELETE_ODDS = 64
 const WIRE_LIST_COUNT_MAX = 64
 
 export const BROKEN = 'Half of a pair \u{D83D} here'
@@ -147,6 +152,7 @@ export const OPERATION_KINDS: readonly Operation['kind'][] = Object.freeze([
     'label_create',
     'label_delete',
     'project_create',
+    'project_delete',
     'project_rename',
 ])
 
@@ -189,6 +195,10 @@ export async function operation_apply(
             return tracker.issue_detail(operation.key)
         }
 
+        case 'project_delete': {
+            return tracker.project_delete(operation.key)
+        }
+
         default: {
             return unreachable(operation)
         }
@@ -199,11 +209,15 @@ export function operation_random(random: Random, snapshot: Snapshot): Operation 
     assert(snapshot.sequence >= 0)
     assert(snapshot.issues.length <= ISSUE_COUNT_MAX)
 
-    if (snapshot.issues.length === 0) {
-        return { draft: draft_random(random, snapshot), kind: 'issue_create' }
+    if (random.one_in(PROJECT_DELETE_ODDS)) {
+        return { key: project_delete_key(random, snapshot), kind: 'project_delete' }
     }
 
     if (random.one_in(4)) return operation_catalog(random, snapshot, random.pick(CATALOG_KINDS))
+
+    if (snapshot.issues.length === 0) {
+        return { draft: draft_random(random, snapshot), kind: 'issue_create' }
+    }
 
     return operation_issue(random, snapshot, random.pick(ISSUE_KINDS))
 }
@@ -252,6 +266,11 @@ export function script_operations(): readonly Operation[] {
         { key: third, kind: 'issue_delete' },
         { draft: { ...draft, title: BROKEN }, kind: 'issue_create' },
         { body: BROKEN, key: first, kind: 'comment_add' },
+        { draft: { ...draft, blocked_by: [first], project: api }, kind },
+        { key: web, kind: 'project_delete' },
+        { key: web, kind: 'project_delete' },
+        { key: web, kind: 'project_create', name: 'Web App' },
+        { draft, kind },
     ]
 }
 
@@ -530,6 +549,15 @@ function parent_random(random: Random, keys: readonly IssueKey[]): IssueKey | un
     if (random.one_in(2)) return undefined
 
     return key_random(random, keys)
+}
+
+function project_delete_key(random: Random, snapshot: Snapshot): ProjectKey {
+    assert(snapshot.projects.length <= PROJECT_COUNT_MAX)
+    assert(snapshot.projects.every((project) => project.key !== 'GONE'))
+
+    if (random.one_in(2)) return project_key_from('GONE')
+
+    return project_random(random, snapshot)
 }
 
 function project_random(random: Random, snapshot: Snapshot): ProjectKey {

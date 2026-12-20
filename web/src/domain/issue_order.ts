@@ -113,3 +113,33 @@ export function issue_groups(
 
     return groups
 }
+
+export function issue_neighbor(issues: readonly Issue[], key: IssueKey): IssueKey | undefined {
+    assert(issues.length <= ISSUE_COUNT_MAX)
+    assert(key.length > 0)
+
+    const index = issues.findIndex((issue) => issue.key === key)
+
+    if (index === -1) return undefined
+
+    return issues[index + 1]?.key ?? issues[index - 1]?.key
+}
+
+export function issue_step_target(
+    visible: readonly Issue[],
+    selected: IssueKey | undefined,
+    step: number,
+): IssueKey | undefined {
+    assert(visible.length <= ISSUE_COUNT_MAX)
+    assert(step !== 0)
+
+    if (visible.length === 0) return undefined
+
+    const index = visible.findIndex((issue) => issue.key === selected)
+
+    if (index === -1) return visible[0]?.key
+
+    const target = Math.min(visible.length - 1, Math.max(0, index + step))
+
+    return visible[target]?.key
+}

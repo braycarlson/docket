@@ -465,6 +465,66 @@ test "a stream whose cursor is ahead of the server resets, then streams new chan
     try events.expect("id: 1\ndata: {\"kind\":\"project_saved\"");
 }
 
+test "a deleted project streams its deletion and drops its earlier changes from a new stream" {
+    var fixture: Fixture = undefined;
+
+    try fixture.init();
+    defer fixture.deinit();
+
+    var buffer: [16384]u8 = undefined;
+
+    const project = "{\"key\":\"API\",\"kind\":\"project_create\",\"name\":\"Billing API\"}";
+
+    const draft = "{\"draft\":{\"blocked_by\":[],\"description\":\"\",\"estimate_minutes\":null," ++
+        "\"labels\":[],\"parent\":null,\"priority\":\"none\",\"project\":\"API\"," ++
+        "\"status\":\"todo\",\"title\":\"Retry failed uploads\"},\"kind\":\"issue_create\"}";
+
+    const deletion = "{\"key\":\"API\",\"kind\":\"project_delete\"}";
+
+    _ = try fixture.request(.{ .method = .post, .path = "/api/operations" }, project, &buffer);
+    _ = try fixture.request(.{ .method = .post, .path = "/api/operations" }, draft, &buffer);
+
+    const deleted = try fixture.request(
+        .{ .method = .post, .path = "/api/operations" },
+        deletion,
+        &buffer,
+    );
+
+    try deleted.expect("HTTP/1.1 200 OK");
+    try deleted.expect("\"ok\":true,\"value\":\"API\"");
+
+    const again = try fixture.request(
+        .{ .method = .post, .path = "/api/operations" },
+        deletion,
+        &buffer,
+    );
+
+    try again.expect("Project API does not exist.");
+
+    const socket = try fixture.connect();
+    defer _ = linux.close(socket);
+
+    var text: [256]u8 = undefined;
+    var stream_buffer: [16384]u8 = undefined;
+
+    const open = try std.mem.print(
+        &text,
+        "GET /api/changes?after=0 HTTP/1.1\r\nHost: {s}\r\n\r\n",
+        .{fixture.host_text()},
+    );
+
+    const events = try fixture.exchange(socket, open, &stream_buffer);
+
+    try events.expect("id: 3\ndata: {\"key\":\"API-1\",\"kind\":\"issue_deleted\"");
+    try events.expect("id: 4\ndata: {\"key\":\"API\",\"kind\":\"project_deleted\"");
+    try testing.expect(std.mem.find(u8, events.bytes, "project_saved") == null);
+    try testing.expect(std.mem.find(u8, events.bytes, "issue_saved") == null);
+
+    const snapshot = try fixture.request(.{ .method = .get, .path = "/api/snapshot" }, "", &buffer);
+
+    try testing.expect(std.mem.find(u8, snapshot.bytes, "Billing API") == null);
+}
+
 test "the mcp endpoint answers both protocol eras" {
     var fixture: Fixture = undefined;
 

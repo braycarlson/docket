@@ -70,6 +70,7 @@ parameter-exempt-types = [
     "Promise<TrackerResult<IssueDetail>[]>",
     "Promise<TrackerResult<Label>>",
     "Promise<TrackerResult<Project>>",
+    "Promise<TrackerResult<ProjectKey>>",
     "Promise<TrackerResult<Snapshot>>",
     "Promise<TrackerResult<unknown>>",
     "Promise<undefined>",

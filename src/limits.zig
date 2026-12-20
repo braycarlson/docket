@@ -1,6 +1,7 @@
 const std = @import("std");
 
 const assert = std.debug.assert;
+
 pub const actor_bytes_max: u32 = 32;
 pub const point_bytes_max: u32 = 4;
 pub const comment_count_max: u32 = 100_000;

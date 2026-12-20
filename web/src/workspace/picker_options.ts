@@ -28,7 +28,7 @@ import type {
 import type { PickerKind } from './workspace'
 
 
-export type PaletteAction = 'create' | 'help' | 'project'
+export type PaletteAction = 'create' | 'help' | 'project' | 'project_delete'
 
 export type PickerIconPlain = 'action' | 'estimate' | 'none' | 'project'
 
@@ -88,6 +88,7 @@ export interface PickerContext {
     readonly issues: readonly Issue[]
     readonly kind: PickerKind
     readonly labels: readonly Label[]
+    readonly project: ProjectKey | undefined
     readonly projects: readonly Project[]
     readonly query: string
 }
@@ -265,6 +266,17 @@ function options_palette(context: PickerContext): PickerOption[] {
         value: { action, kind: 'action' } as const,
     }))
 
+    const deletion = context.projects
+        .filter((project) => project.key === context.project)
+        .map((project) => ({
+            hint: '',
+            icon: { kind: 'action' } as const,
+            id: 'action:project_delete',
+            is_checked: false,
+            label: `Delete ${project.name}`,
+            value: { action: 'project_delete', kind: 'action' } as const,
+        }))
+
     const projects = context.projects.map((project) => ({
         hint: '',
         icon: { kind: 'project' } as const,
@@ -276,7 +288,7 @@ function options_palette(context: PickerContext): PickerOption[] {
 
     const issues = context.issues.map((issue) => option_issue(issue, false))
 
-    return [...actions, ...projects, ...issues]
+    return [...actions, ...deletion, ...projects, ...issues]
 }
 
 function options_parent(context: PickerContext): PickerOption[] {

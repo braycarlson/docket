@@ -67,7 +67,6 @@ export const PHRASES_FILLER: readonly string[] = Object.freeze([
     'robust',
     'seamless',
     'seamlessly',
-    'showcase',
     'streamline',
     'tapestry',
     'testament',

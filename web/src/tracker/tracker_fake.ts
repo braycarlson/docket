@@ -114,7 +114,7 @@ export class TrackerFake implements Tracker {
         this.#clock = clock
     }
 
-    #change_current(change: TrackerChange): TrackerChange {
+    #change_current(change: TrackerChange): TrackerChange | undefined {
         assert(change.sequence > 0)
         assert(this.#is_notifying)
 
@@ -122,7 +122,7 @@ export class TrackerFake implements Tracker {
 
         const issue = this.#issues.get(change.issue.key)
 
-        assert(issue !== undefined, `${change.issue.key} was deleted by the write that saved it`)
+        if (issue === undefined) return undefined
 
         return { ...change, issue: structuredClone(issue) }
     }
@@ -149,7 +149,9 @@ export class TrackerFake implements Tracker {
 
             assert(change !== undefined)
 
-            this.#listeners.changed(this.#change_current(change))
+            const current = this.#change_current(change)
+
+            if (current !== undefined) this.#listeners.changed(current)
         }
 
         this.#is_notifying = false
@@ -233,6 +235,20 @@ export class TrackerFake implements Tracker {
         this.#event_record({ actor, at_ms, issue: key, kind, ...change_values(issue, change) })
 
         return result_success(structuredClone(issue_new))
+    }
+
+    #issue_forget(key: IssueKey, actor: Actor, at_ms: number): void {
+        assert(actor.length > 0)
+        assert(Number.isSafeInteger(at_ms))
+
+        const is_deleted = this.#issues.delete(key)
+
+        assert(is_deleted)
+
+        this.#references_clear(key, actor, at_ms)
+        this.#comments_forget(key)
+        this.#events = this.#events.filter((event) => event.issue !== key)
+        this.#change_queue({ key, kind: 'issue_deleted' })
     }
 
     #issue_save(issue: Issue): void {
@@ -431,14 +447,7 @@ export class TrackerFake implements Tracker {
             return result_failure(problem('issue', `${key} does not exist.`))
         }
 
-        const is_deleted = this.#issues.delete(key)
-
-        assert(is_deleted)
-
-        this.#references_clear(key, actor, at_ms)
-        this.#comments_forget(key)
-        this.#events = this.#events.filter((event) => event.issue !== key)
-        this.#change_queue({ key, kind: 'issue_deleted' })
+        this.#issue_forget(key, actor, at_ms)
         this.#changes_flush()
 
         return result_success(key)
@@ -610,6 +619,51 @@ export class TrackerFake implements Tracker {
         this.#changes_flush()
 
         return result_success(structuredClone(project))
+    }
+
+    public async project_delete(key: ProjectKey): Promise<TrackerResult<ProjectKey>> {
+        assert(this.#projects.length <= PROJECT_COUNT_MAX)
+        assert(this.#actor.length > 0)
+
+        return Promise.try(() => this.project_delete_at(key, this.#actor, this.#now()))
+    }
+
+    public project_delete_at(
+        key: ProjectKey,
+        actor: Actor,
+        at_ms: number,
+    ): TrackerResult<ProjectKey> {
+        assert(actor.length > 0)
+        assert(Number.isSafeInteger(at_ms))
+
+        if (this.#projects.every((project) => project.key !== key)) {
+            return result_failure(problem('project', `Project ${key} does not exist.`))
+        }
+
+        const doomed = this.#issues
+            .values()
+            .filter((issue) => issue.project === key)
+            .map((issue) => issue.key)
+            .toArray()
+
+        for (let index = 0; index < doomed.length; index += 1) {
+            const issue = doomed[index]
+
+            assert(issue !== undefined)
+
+            this.#issue_forget(issue, actor, at_ms)
+        }
+
+        const position = this.#projects.findIndex((project) => project.key === key)
+
+        this.#projects.splice(position, 1)
+        this.#numbers.delete(key)
+        this.#change_queue({ key, kind: 'project_deleted' })
+        this.#changes_flush()
+
+        assert(this.#issues.values().every((issue) => issue.project !== key))
+
+        return result_success(key)
     }
 
     public async project_rename(key: ProjectKey, name: string): Promise<TrackerResult<Project>> {

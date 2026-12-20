@@ -14,6 +14,7 @@ const Fuzzer = enum {
 };
 
 pub const Error = error{ArgumentsInvalid};
+
 const arguments_max: u32 = 4;
 const arguments_min: u32 = 2;
 const seed_smoke: u64 = 123;

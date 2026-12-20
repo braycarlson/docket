@@ -88,6 +88,7 @@ pub fn HistoryType(comptime capacity: Capacity) type {
         const event_drop_divisor: u32 = limits.event_drop_divisor;
         const event_drop_count: u32 = @divFloor(capacity.event_count_max, event_drop_divisor);
         const event_text_bytes_max: u32 = capacity.event_count_max * event_value_bytes_max * 2;
+
         pub const comment_count_max: u32 = capacity.comment_count_max;
         pub const comment_text_bytes_max: u32 = capacity.comment_text_bytes_max;
         pub const event_count_max: u32 = capacity.event_count_max;

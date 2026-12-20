@@ -16,6 +16,7 @@ const assert = std.debug.assert;
 const testing = std.testing;
 const Operation = operation_module.Operation;
 const Slot = Issue.Slot;
+
 pub const text_bytes_max: u32 = 256 * 1024;
 pub const Text = bounded.BufferType(text_bytes_max);
 pub const Outcome = enum { accepted, refused };

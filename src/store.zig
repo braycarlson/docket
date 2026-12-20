@@ -9,6 +9,7 @@ const wire = @import("wire.zig");
 const assert = std.debug.assert;
 const Command = operation_module.Command;
 const Journal = journal_module.Journal;
+
 pub const region_bytes_max: u32 = 4 * 1024 * 1024;
 
 pub const Commit = union(enum) {

@@ -436,6 +436,16 @@
         background: color-mix(in oklab, var(--color-accent) 88%, #fff);
     }
 
+    .button-danger {
+        background: var(--color-urgent);
+        border-color: transparent;
+        color: #fff;
+    }
+
+    .button-danger:hover {
+        background: color-mix(in oklab, var(--color-urgent) 88%, #fff);
+    }
+
     .button-primary kbd {
         border-color: color-mix(in oklab, #fff 35%, transparent);
         color: #fff;

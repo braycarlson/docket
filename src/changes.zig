@@ -15,6 +15,7 @@ pub const Change = struct {
         issue_saved,
         label_deleted,
         label_saved,
+        project_deleted,
         project_saved,
     };
 
@@ -24,6 +25,7 @@ pub const Change = struct {
         issue_saved: IssueKey,
         label_deleted: Label.Name,
         label_saved: Label.Name,
+        project_deleted: ProjectKey,
         project_saved: ProjectKey,
     };
 };
@@ -38,6 +40,7 @@ pub fn ChangesType(comptime capacity: u32) type {
         count: u32,
 
         const Changes = @This();
+
         pub const capacity_max: u32 = capacity;
 
         pub const Window = struct {

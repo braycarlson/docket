@@ -71,6 +71,10 @@ export type WireOperation =
         readonly name: string
     }
     | {
+        readonly key: string
+        readonly kind: 'project_delete'
+    }
+    | {
         readonly kind: 'label_create' | 'label_delete'
         readonly name: string
     }
@@ -169,6 +173,12 @@ export function change_decode(value: unknown): TrackerChange {
             members_check(record, ['kind', 'label', 'sequence'], kind)
 
             return { kind, label: label_decode(record['label']), sequence }
+        }
+
+        case 'project_deleted': {
+            members_check(record, ['key', 'kind', 'sequence'], kind)
+
+            return { key: project_key_decode(record['key']), kind, sequence }
         }
 
         case 'project_saved': {
@@ -537,7 +547,7 @@ function priority_decode(value: unknown): Priority {
     return priority
 }
 
-function project_key_decode(value: unknown): ProjectKey {
+export function project_key_decode(value: unknown): ProjectKey {
     assert(value !== undefined, 'a project key is missing')
     assert(typeof value === 'string', 'a project key is not text')
     assert(value.length <= INPUT_LENGTH_MAX, 'a project key is too long')

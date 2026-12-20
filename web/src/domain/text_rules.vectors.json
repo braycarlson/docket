@@ -82,7 +82,7 @@
     {"field":"project_name","message":null,"text":"Billing API."},
     {"field":"project_name","message":null,"text":"showcase"},
     {"field":"project_name","message":"Project name has a control character.","text":"Billing\tAPI"},
-    {"field":"title","message":"Title uses the filler \"showcase\"; cut it.","text":"Showcase the filters"},
+    {"field":"title","message":null,"text":"Showcase the filters"},
     {"field":"description","message":null,"text":"Run this:\n```sh\n# install\nmake\n```"},
     {"field":"description","message":null,"text":"Glob `src/**/*.ts` in the config."},
     {"field":"comment","message":null,"text":"Use `**kwargs` here."},

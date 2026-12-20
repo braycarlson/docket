@@ -12,7 +12,9 @@ const wire = @import("wire.zig");
 const assert = std.debug.assert;
 const linux = std.os.linux;
 const log = std.log.scoped(.server);
+
 pub const connection_count_max: u32 = 64;
+
 const backlog: u31 = 64;
 const event_bytes_max: u32 = 64 * 1024;
 const idle_ms_max: u64 = 60_000;

@@ -975,8 +975,8 @@ pub const Rule = enum(u8) {
             .fence => "no blank line above, where a statement spans several lines",
             .cleanup_break => "no blank line above, after a cleanup",
             .cleanup_weld => "a blank line between a declaration and its cleanup",
-            .declaration_weld => "a blank line between two declarations of one keyword",
-            .declaration_keywords => "no blank line above, between a const and a var declaration",
+            .declaration_weld => "a blank line between declarations of one keyword and visibility",
+            .declaration_keywords => "no blank line above, where the keyword or visibility changes",
             .declaration_break => "no blank line above, after a declaration group",
             .band_break => "no blank line above, between the imports and the constants",
             .field_weld => "a blank line between two fields",
@@ -1010,6 +1010,7 @@ pub const Finding = struct {
 
 pub const FixError = error{ OutOfMemory, SyntaxInvalid, SourceTooLong };
 pub const source_bytes_max: u32 = 16 * 1024 * 1024;
+
 const Fired = u32;
 const Verdict = enum(u8) { free, open, closed };
 
@@ -1108,6 +1109,7 @@ const Statement = struct {
     kind: Kind,
     body: Kind,
     documented: bool,
+    public: bool,
     token_first: u32,
     token_last: u32,
     line_first: u32,
@@ -1816,6 +1818,8 @@ fn cleanup_mark(syntax: *const Syntax, pair: *const Pair) Mark {
 
 fn declaration_mark(syntax: *const Syntax, pair: *const Pair) Mark {
     assert(pair.above.kind.declares());
+    assert(!pair.above.public);
+    assert(!pair.below.public);
     assert(!pair.above.spans());
     assert(!pair.below.spans());
 
@@ -1840,8 +1844,10 @@ fn declarations_mark(pair: *const Pair) Mark {
     assert(pair.above.kind.declares());
     assert(pair.below.kind.declares());
 
-    if (pair.above.kind == pair.below.kind) return .closed(.declaration_weld);
-    return .open(.declaration_keywords);
+    if (pair.above.kind != pair.below.kind) return .open(.declaration_keywords);
+    if (pair.above.public != pair.below.public) return .open(.declaration_keywords);
+
+    return .closed(.declaration_weld);
 }
 
 fn return_mark(syntax: *const Syntax, pair: *const Pair) Mark {
@@ -1943,12 +1949,10 @@ fn container_mark(ast: *const Ast, pair: *const Pair) Mark {
     if (!below.kind.declares()) return .free;
 
     if (pair.banded) {
-        if (import_of(ast, below)) return .closed(.declaration_weld);
-        return .open(.band_break);
+        if (!import_of(ast, below)) return .open(.band_break);
     }
 
-    if (above.kind == below.kind) return .closed(.declaration_weld);
-    return .free;
+    return declarations_mark(pair);
 }
 
 fn import_of(ast: *const Ast, statement: *const Statement) bool {
@@ -2049,6 +2053,7 @@ fn statement_of(syntax: *const Syntax, node: Node.Index) Statement {
         .kind = kind_of(ast, node),
         .body = body_kind(ast, node),
         .documented = token_first != ast.firstToken(node),
+        .public = public_of(ast, node),
         .token_first = token_first,
         .token_last = token_last,
         .line_first = syntax.token_lines[token_first],
@@ -2056,6 +2061,8 @@ fn statement_of(syntax: *const Syntax, node: Node.Index) Statement {
     };
 
     assert(result.line_first <= result.line_last);
+
+    if (result.public) assert(result.kind.declares());
 
     return result;
 }
@@ -2164,6 +2171,17 @@ fn called_kind(ast: *const Ast, node: Node.Index) Kind {
 
     const name = ast.tokenSlice(ast.nodeMainToken(call.ast.fn_expr));
     return if (std.mem.eql(u8, name, "assert")) .assertion else .call;
+}
+
+fn public_of(ast: *const Ast, node: Node.Index) bool {
+    assert(@backingInt(node) < ast.nodes.len);
+    assert(ast.errors.len == 0);
+
+    const declaration = ast.fullVarDecl(node) orelse return false;
+
+    if (declaration.visib_token) |token| assert(ast.tokenTag(token) == .keyword_pub);
+
+    return declaration.visib_token != null;
 }
 
 fn compound_spot(syntax: *const Syntax, layout: *const Layout, statement: *const Statement) void {
@@ -2616,15 +2634,15 @@ test "a module holds its imports in one band and its constants in the next, each
             .{ .line = 5, .rule = .band_break },
             .{ .line = 7, .rule = .declaration_weld },
             .{ .line = 13, .rule = .declaration_weld },
+            .{ .line = 15, .rule = .declaration_keywords },
             .{ .line = 16, .rule = .fence },
             .{ .line = 19, .rule = .fence },
-            .{ .line = 20, .rule = .declaration_weld },
             .{ .line = 22, .rule = .fence },
         },
     });
 }
 
-test "a type body packs its fields and its declarations of one keyword" {
+test "a type body packs its fields and its declarations of one keyword and visibility" {
     try case_check(.{
         .source =
         \\const Shape = struct {
@@ -2662,9 +2680,42 @@ test "a type body packs its fields and its declarations of one keyword" {
             .{ .line = 3, .rule = .field_weld },
             .{ .line = 6, .rule = .field_weld },
             .{ .line = 9, .rule = .field_weld },
-            .{ .line = 13, .rule = .declaration_weld },
+            .{ .line = 15, .rule = .declaration_keywords },
             .{ .line = 16, .rule = .declaration_weld },
             .{ .line = 22, .rule = .field_weld },
+        },
+    });
+}
+
+test "a change of keyword or visibility starts a new run of declarations at every scope" {
+    try case_check(.{
+        .source =
+        \\const std = @import("std");
+        \\pub const json = @import("json.zig");
+        \\
+        \\const limit: u32 = 8;
+        \\pub const width: u32 = 4;
+        \\
+        \\pub const height: u32 = 2;
+        \\var count: u32 = 0;
+        \\pub var total: u32 = 0;
+        \\
+        \\const Box = struct {
+        \\    const sides: u32 = 4;
+        \\    pub const corners: u32 = 4;
+        \\
+        \\    pub const edges: u32 = 12;
+        \\};
+        \\
+        ,
+        .findings = &.{
+            .{ .line = 2, .rule = .declaration_keywords },
+            .{ .line = 5, .rule = .declaration_keywords },
+            .{ .line = 6, .rule = .declaration_weld },
+            .{ .line = 8, .rule = .declaration_keywords },
+            .{ .line = 9, .rule = .declaration_keywords },
+            .{ .line = 13, .rule = .declaration_keywords },
+            .{ .line = 14, .rule = .declaration_weld },
         },
     });
 }

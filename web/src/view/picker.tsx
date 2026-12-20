@@ -223,6 +223,7 @@ function picker_options_current(workspace: Workspace): readonly PickerOption[] {
         issues: workspace.state.issues,
         kind,
         labels: workspace.state.labels,
+        project: workspace.state.project,
         projects: workspace.state.projects,
         query,
     })

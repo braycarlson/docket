@@ -129,6 +129,7 @@ describe('the workspace route', () => {
     test('follows a new issue into its project', route_issue_check)
     test('stays on all issues when it creates an issue', route_issue_all_check)
     test('opens a project it creates', route_project_check)
+    test('leaves a project it deletes and drops its issues', route_project_delete_check)
     test('keeps the route and the project in step', route_step_check)
 })
 
@@ -482,6 +483,55 @@ async function route_project_check(): Promise<void> {
     expect(fixture.router.entries()).toStrictEqual([ROUTE_ALL, { project }])
 
     fixture.workspace.stop()
+}
+
+async function route_project_delete_check(): Promise<void> {
+    const tracker = new TrackerFake(CLOCK, ACTOR)
+    const web = tracker.project_create_at({ key: PROJECT, name: 'Web App' }, NOW_MS)
+    const api = tracker.project_create_at({ key: PROJECT_API, name: 'Public API' }, NOW_MS)
+    const blocker = tracker.issue_create_at(draft_of(TITLE_LOST), ACTOR, NOW_MS)
+
+    assert(web.ok)
+    assert(api.ok)
+    assert(blocker.ok)
+
+    const blocked_by = [blocker.value.key]
+    const draft = { ...draft_in(PROJECT_API, TITLE_KEPT), blocked_by }
+    const kept = tracker.issue_create_at(draft, ACTOR, NOW_MS)
+    const router = new RouterFake({ project: PROJECT })
+    const workspace = createRoot(() => workspace_of(tracker, router))
+
+    assert(kept.ok)
+
+    workspace.start()
+    await settle()
+    workspace.issue_open(blocker.value.key)
+
+    const is_deleted = await workspace.project_delete(PROJECT)
+
+    flush()
+
+    const issues = workspace.state.issues.map((issue) => [issue.key, issue.blocked_by])
+
+    expect(is_deleted).toBe(true)
+    expect(workspace.state.project).toBeUndefined()
+    expect(workspace.state.issue_selected).toBeUndefined()
+    expect(workspace.state.projects.map((project) => project.key)).toStrictEqual([PROJECT_API])
+    expect(issues).toStrictEqual([[kept.value.key, []]])
+    expect(router.entries()).toStrictEqual([ROUTE_ALL])
+
+    const is_accepted = await workspace.project_delete(PROJECT)
+    const remote = tracker.project_delete_at(PROJECT_API, ACTOR, NOW_MS)
+
+    flush()
+
+    expect(is_accepted).toBe(false)
+    expect(workspace.state.toast).toBe('Project WEB does not exist.')
+    expect(remote.ok).toBe(true)
+    expect(workspace.state.projects).toStrictEqual([])
+    expect(workspace.state.issues).toStrictEqual([])
+
+    workspace.stop()
 }
 
 function route_step_arbitrary(): fc.Arbitrary<RouteStep> {

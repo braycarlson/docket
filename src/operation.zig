@@ -13,6 +13,7 @@ pub const Operation = union(Kind) {
     label_create: []const u8,
     label_delete: Label.Name,
     project_create: ProjectDraft,
+    project_delete: ProjectKey,
     project_rename: ProjectRename,
 
     pub const Kind = enum {
@@ -23,6 +24,7 @@ pub const Operation = union(Kind) {
         label_create,
         label_delete,
         project_create,
+        project_delete,
         project_rename,
     };
 

@@ -95,6 +95,7 @@ fn success_write(
 
             try wire.project_write(writer, tracker.projects.get(index));
         },
+        .project_deleted => |*key| try writer.string(key.slice()),
     }
 
     try writer.object_end();
@@ -105,6 +106,6 @@ fn field_of(operation: Operation) Problem.Field {
         .comment_add => .comment,
         .issue_change, .issue_create, .issue_delete => .issue,
         .label_create, .label_delete => .label,
-        .project_create, .project_rename => .project,
+        .project_create, .project_delete, .project_rename => .project,
     };
 }

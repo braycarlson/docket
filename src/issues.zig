@@ -20,6 +20,7 @@ pub fn IssuesType(comptime capacity: u32) type {
         const Index = bounded.MapType(Slot, capacity);
         const Live = std.StaticBitSet(capacity);
         const Order = bounded.ArrayType(Slot, capacity);
+
         pub const capacity_max: u32 = capacity;
 
         pub fn init(issues: *Issues) void {

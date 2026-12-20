@@ -69,6 +69,7 @@ const Coverage = struct {
     events_dropped: bool,
     issues_full: bool,
     labels_cleared: u32,
+    projects_emptied: u32,
     references_cleared: u32,
 };
 
@@ -92,6 +93,7 @@ pub fn run(campaign: *const fuzz.Campaign) !void {
         .events_dropped = false,
         .issues_full = false,
         .labels_cleared = 0,
+        .projects_emptied = 0,
         .references_cleared = 0,
     };
 
@@ -115,7 +117,9 @@ fn coverage_check(coverage: *const Coverage, kinds: Kinds) !void {
     assert(campaign_events_min > 0);
     assert(kinds.contains(.issue_create));
 
-    if (!kinds.contains(.issue_delete)) try std.testing.expect(coverage.issues_full);
+    if (!kinds.contains(.issue_delete)) {
+        if (!kinds.contains(.project_delete)) try std.testing.expect(coverage.issues_full);
+    }
 
     if (kinds.contains(.issue_change)) try std.testing.expect(coverage.events_dropped);
 
@@ -126,6 +130,8 @@ fn coverage_check(coverage: *const Coverage, kinds: Kinds) !void {
     if (kinds.contains(.issue_delete)) {
         if (kinds.contains(.issue_change)) try std.testing.expect(coverage.references_cleared > 0);
     }
+
+    if (kinds.contains(.project_delete)) try std.testing.expect(coverage.projects_emptied > 0);
 }
 
 fn coverage_note(fixture: *Fixture, operation: *const Operation) void {
@@ -148,6 +154,15 @@ fn coverage_note(fixture: *Fixture, operation: *const Operation) void {
             }
         },
         .comment_add, .issue_change, .issue_create, .label_create => {},
+        .project_delete => |*key| {
+            for (tracker.issues.slice()) |slot| {
+                if (tracker.issues.get(slot).project.eql(key.slice())) {
+                    fixture.coverage.projects_emptied += 1;
+
+                    break;
+                }
+            }
+        },
         .project_create, .project_rename => {},
     }
 
@@ -175,7 +190,7 @@ fn is_referenced(tracker: *const Tracker, key: *const IssueKey) bool {
 }
 
 fn kinds_choose(random: std.Random) Kinds {
-    assert(std.enums.values(Operation.Kind).len == 8);
+    assert(std.enums.values(Operation.Kind).len == 9);
     assert(actors.len == 3);
 
     var kinds: Kinds = .empty;
@@ -281,6 +296,7 @@ fn operation_generate(
             .key = pick(random, &project_texts),
             .name = "Work",
         } },
+        .project_delete => .{ .project_delete = project_pick(random) },
         .project_rename => .{ .project_rename = .{
             .key = project_pick(random),
             .name = "Renamed",
@@ -290,7 +306,7 @@ fn operation_generate(
 
 fn kind_pick(random: std.Random, kinds: Kinds) Operation.Kind {
     assert(kinds.count() > 0);
-    assert(kinds.count() <= 8);
+    assert(kinds.count() <= 9);
 
     for (0..64) |_| {
         const kind = random.enumValue(Operation.Kind);

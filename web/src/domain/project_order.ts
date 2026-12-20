@@ -1,6 +1,7 @@
 import { assert } from '../lib/assert'
-import { PROJECT_COUNT_MAX } from './limits'
-import type { Project, ProjectKey } from './issue'
+import { is_status_closed } from './issue'
+import { ISSUE_COUNT_MAX, PROJECT_COUNT_MAX } from './limits'
+import type { Issue, Project, ProjectKey } from './issue'
 
 
 export interface ProjectSections {
@@ -32,6 +33,37 @@ export function project_at(sections: ProjectSections, position: number): Project
     if (position < active.length) return active[position]
 
     return inactive[position - active.length]
+}
+
+export function project_counts(issues: readonly Issue[]): ReadonlyMap<ProjectKey, number> {
+    assert(issues.length <= ISSUE_COUNT_MAX)
+    assert(issues.every((issue) => issue.project.length > 0))
+
+    const counts = new Map<ProjectKey, number>()
+
+    for (let index = 0; index < issues.length; index += 1) {
+        const issue = issues[index]
+
+        assert(issue !== undefined)
+
+        if (!is_status_closed(issue.status)) {
+            counts.set(issue.project, (counts.get(issue.project) ?? 0) + 1)
+        }
+    }
+
+    return counts
+}
+
+export function project_find(
+    projects: readonly Project[],
+    key: ProjectKey | undefined,
+): Project | undefined {
+    assert(projects.length <= PROJECT_COUNT_MAX)
+    assert(key === undefined || key.length > 0)
+
+    if (key === undefined) return undefined
+
+    return projects.find((project) => project.key === key)
 }
 
 export function project_position(sections: ProjectSections, key: ProjectKey): number | undefined {

@@ -7,6 +7,7 @@ const limits = @import("limits.zig");
 const operation_module = @import("operation.zig");
 const ProjectKey = @import("key.zig").ProjectKey;
 const tracker_module = @import("tracker.zig");
+const wire = @import("wire.zig");
 
 const assert = std.debug.assert;
 const testing = std.testing;
@@ -350,6 +351,53 @@ test "deleting a label removes it from every issue that carries it" {
     try testing.expectEqual(Label.Hue.green, fixture.tracker.labels.get(0).hue);
 }
 
+test "deleting a project deletes its issues, clears links into it, and frees its key" {
+    var fixture = try Fixture.init();
+    defer fixture.deinit();
+
+    try projects_two(&fixture);
+
+    for (0..3) |_| _ = try fixture.run(draft(project_of("WEB"), "Work"));
+    for (0..2) |_| _ = try fixture.run(draft(project_of("API"), "Billing"));
+
+    _ = try fixture.run(change("WEB-2", .{ .parent = key_of("WEB-1") }));
+    _ = try fixture.run(change("API-1", .{ .blocked_by = &.{key_of("WEB-3")} }));
+    _ = try fixture.run(.{ .comment_add = .{ .body = "Started.", .issue = key_of("WEB-1") } });
+    _ = try fixture.run(.{ .comment_add = .{ .body = "Queued.", .issue = key_of("API-2") } });
+
+    const api_updated_ms = fixture.issue("API-2").updated_ms;
+    const outcome = try fixture.run(.{ .project_delete = project_of("WEB") });
+    const last = fixture.tracker.changes.get(fixture.tracker.changes.sequence);
+
+    try testing.expectEqual(api_updated_ms, fixture.issue("API-2").updated_ms);
+    try testing.expect(outcome.project_deleted.eql("WEB"));
+    try testing.expect(last.subject.project_deleted.eql("WEB"));
+    try testing.expectEqual(@as(?u32, null), fixture.tracker.project_index(&project_of("WEB")));
+    try testing.expectEqual(@as(u32, 1), fixture.tracker.projects.count);
+    try testing.expectEqual(@as(u32, 2), fixture.tracker.issues.count());
+    try testing.expectEqual(@as(u32, 0), fixture.issue("API-1").blocked_by.count);
+    try testing.expectEqual(@as(u32, 1), fixture.tracker.history.comments.count);
+
+    for ([_][]const u8{ "WEB-1", "WEB-2", "WEB-3" }) |text| {
+        try testing.expectEqual(@as(?*const Issue, null), fixture.tracker.issue_of(&key_of(text)));
+    }
+
+    const saved = fixture.tracker.changes.get(1);
+
+    try testing.expect(saved.subject.project_saved.eql("WEB"));
+    try testing.expect(!wire.change_is_live(Tracker, fixture.tracker, saved));
+
+    try fixture.expect_refused(
+        .{ .project_delete = project_of("WEB") },
+        "Project WEB does not exist.",
+    );
+
+    _ = try fixture.run(.{ .project_create = .{ .key = "WEB", .name = "Web App" } });
+    _ = try fixture.run(draft(project_of("WEB"), "Again"));
+
+    try testing.expectEqualStrings("Again", fixture.issue("WEB-1").title.slice());
+}
+
 test "a full tracker refuses with its limit" {
     var fixture = try Fixture.init();
     defer fixture.deinit();
@@ -448,6 +496,7 @@ fn is_operation_bounded(operation: *const Operation) bool {
         .issue_delete, .label_delete => true,
         .label_create => |name| name.len <= limits.input_length_max,
         .project_create => |*request| request.name.len <= limits.text_bytes_max,
+        .project_delete => true,
         .project_rename => |*request| request.name.len <= limits.text_bytes_max,
     };
 }

@@ -105,6 +105,11 @@ export type TrackerChange =
         readonly sequence: number
     }
     | {
+        readonly key: ProjectKey
+        readonly kind: 'project_deleted'
+        readonly sequence: number
+    }
+    | {
         readonly kind: 'project_saved'
         readonly project: Project
         readonly sequence: number
@@ -155,6 +160,7 @@ export interface Tracker {
     readonly label_delete: (name: LabelName) => Promise<TrackerResult<LabelName>>
     readonly listen: (listener: TrackerListener) => ListenerID
     readonly project_create: (draft: ProjectDraft) => Promise<TrackerResult<Project>>
+    readonly project_delete: (key: ProjectKey) => Promise<TrackerResult<ProjectKey>>
     readonly project_rename: (key: ProjectKey, name: string) => Promise<TrackerResult<Project>>
     readonly snapshot: () => Promise<TrackerResult<Snapshot>>
     readonly unlisten: (id: ListenerID) => void

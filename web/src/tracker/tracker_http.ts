@@ -19,6 +19,7 @@ import {
     label_decode,
     label_name_decode,
     project_decode,
+    project_key_decode,
     refusal_decode,
     result_decode,
     snapshot_decode,
@@ -263,6 +264,15 @@ export class TrackerHTTP implements Tracker {
         if (broken !== undefined) return result_failure(broken)
 
         return this.#operation(operation, 'project', project_decode)
+    }
+
+    public async project_delete(key: ProjectKey): Promise<TrackerResult<ProjectKey>> {
+        assert(key.length > 0)
+        assert(key.length <= INPUT_LENGTH_MAX)
+
+        const operation: WireOperation = { key, kind: 'project_delete' }
+
+        return this.#operation(operation, 'project', project_key_decode)
     }
 
     public async project_rename(key: ProjectKey, name: string): Promise<TrackerResult<Project>> {

@@ -4,9 +4,11 @@ const assert = std.debug.assert;
 const linux = std.os.linux;
 const log = std.log.scoped(.journal);
 const Checksum = std.hash.crc.@"CRC-32/ISCSI";
+
 pub const record_bytes_max: u32 = 128 * 1024;
 pub const header_bytes: u32 = checksum_digits + 1;
 pub const body_bytes_max: u32 = record_bytes_max - header_bytes - 1;
+
 const checksum_digits: u32 = 8;
 const lines_max: u64 = 1 << 32;
 

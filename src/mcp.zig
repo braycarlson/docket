@@ -7,9 +7,11 @@ const tools = @import("mcp/tools.zig");
 
 const assert = std.debug.assert;
 const Raw = json.Raw;
+
 pub const Text = tools.Text;
 pub const version_modern = "2026-07-28";
 pub const versions_legacy = [_][]const u8{ "2025-11-25", "2025-06-18", "2025-03-26" };
+
 const version_default = "2025-03-26";
 const server_name = "docket";
 const server_version = "0.1.0";

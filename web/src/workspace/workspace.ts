@@ -1,13 +1,15 @@
 import { createMemo, createStore, reconcile, snapshot } from 'solid-js'
 import type { Accessor, StoreSetter } from 'solid-js'
 
-import { is_status_closed, STATUSES } from '../domain/issue'
+import { STATUSES } from '../domain/issue'
 import {
     GROUP_PAGE_LENGTH,
     group_rows,
     group_shown_reaching,
     is_issue_visible,
     issue_groups,
+    issue_neighbor,
+    issue_step_target,
 } from '../domain/issue_order'
 import {
     INPUT_LENGTH_MAX,
@@ -15,7 +17,7 @@ import {
     LABEL_COUNT_MAX,
     PROJECT_COUNT_MAX,
 } from '../domain/limits'
-import { project_sections } from '../domain/project_order'
+import { project_counts, project_find, project_sections } from '../domain/project_order'
 import { TEXT_UNITS_MAX } from '../domain/text_rules'
 import { assert } from '../lib/assert'
 import { change_apply, is_change_equal } from '../tracker/issue_change'
@@ -47,7 +49,7 @@ import type {
 import type { Router } from './router'
 
 
-export type DialogKind = 'create' | 'help' | 'project'
+export type DialogKind = 'create' | 'help' | 'project' | 'project_delete'
 
 export type PickerKind =
     | 'blockers'
@@ -381,6 +383,26 @@ export class Workspace implements TrackerListener {
         return true
     }
 
+    async #project_deleted(pending: Promise<TrackerResult<ProjectKey>>): Promise<boolean> {
+        const result = await pending
+
+        assert(this.state.projects.length <= PROJECT_COUNT_MAX)
+        assert(result.ok || result.problem.message.length > 0)
+
+        if (!result.ok) {
+            this.toast_show(result.problem.message)
+
+            return false
+        }
+
+        this.#project_removed(result.value)
+        this.#set_state((draft) => {
+            draft.dialog = undefined
+        })
+
+        return true
+    }
+
     #project_put(project: Project): void {
         assert(project.key.length > 0)
         assert(this.state.projects.length <= PROJECT_COUNT_MAX)
@@ -394,6 +416,28 @@ export class Workspace implements TrackerListener {
                 reconcile(project, 'key')(target)
             }
         })
+    }
+
+    #project_removed(key: ProjectKey): void {
+        assert(key.length > 0)
+        assert(this.state.projects.length <= PROJECT_COUNT_MAX)
+
+        this.#set_state((draft) => {
+            const selected = draft.issues.find((issue) => issue.key === draft.issue_selected)
+
+            draft.issues = draft.issues.filter((issue) => issue.project !== key)
+            draft.projects = draft.projects.filter((project) => project.key !== key)
+            if (selected?.project !== key) return
+
+            draft.issue_selected = undefined
+            draft.is_open = false
+            draft.detail = undefined
+        })
+
+        if (this.state.project !== key) return
+
+        this.#project_show(undefined)
+        this.#route_replace(undefined)
     }
 
     #project_show(key: ProjectKey | undefined): void {
@@ -687,6 +731,13 @@ export class Workspace implements TrackerListener {
         return this.#project_created(this.#tracker.project_create(draft))
     }
 
+    public async project_delete(key: ProjectKey): Promise<boolean> {
+        assert(key.length > 0)
+        assert(this.state.projects.length <= PROJECT_COUNT_MAX)
+
+        return this.#project_deleted(this.#tracker.project_delete(key))
+    }
+
     public project_select(key: ProjectKey | undefined): void {
         assert(this.state.is_ready)
         assert(this.state.projects.length <= PROJECT_COUNT_MAX)
@@ -794,6 +845,12 @@ export class Workspace implements TrackerListener {
                 break
             }
 
+            case 'project_deleted': {
+                this.#project_removed(change.key)
+
+                break
+            }
+
             case 'project_saved': {
                 this.#project_put(change.project)
 
@@ -879,36 +936,6 @@ function issue_find(issues: readonly Issue[], key: IssueKey | undefined): Issue 
     return issues.find((issue) => issue.key === key)
 }
 
-function issue_neighbor(issues: readonly Issue[], key: IssueKey): IssueKey | undefined {
-    assert(issues.length <= ISSUE_COUNT_MAX)
-    assert(key.length > 0)
-
-    const index = issues.findIndex((issue) => issue.key === key)
-
-    if (index === -1) return undefined
-
-    return issues[index + 1]?.key ?? issues[index - 1]?.key
-}
-
-function issue_step_target(
-    visible: readonly Issue[],
-    selected: IssueKey | undefined,
-    step: number,
-): IssueKey | undefined {
-    assert(visible.length <= ISSUE_COUNT_MAX)
-    assert(step !== 0)
-
-    if (visible.length === 0) return undefined
-
-    const index = visible.findIndex((issue) => issue.key === selected)
-
-    if (index === -1) return visible[0]?.key
-
-    const target = Math.min(visible.length - 1, Math.max(0, index + step))
-
-    return visible[target]?.key
-}
-
 function issues_visible(
     groups: readonly IssueGroup[],
     collapsed: readonly Status[],
@@ -928,37 +955,6 @@ function label_hues(labels: readonly Label[]): ReadonlyMap<LabelName, LabelHue> 
     assert(labels.every((label) => label.name.length > 0))
 
     return new Map(labels.map((label) => [label.name, label.hue]))
-}
-
-function project_counts(issues: readonly Issue[]): ReadonlyMap<ProjectKey, number> {
-    assert(issues.length <= ISSUE_COUNT_MAX)
-    assert(issues.every((issue) => issue.project.length > 0))
-
-    const counts = new Map<ProjectKey, number>()
-
-    for (let index = 0; index < issues.length; index += 1) {
-        const issue = issues[index]
-
-        assert(issue !== undefined)
-
-        if (!is_status_closed(issue.status)) {
-            counts.set(issue.project, (counts.get(issue.project) ?? 0) + 1)
-        }
-    }
-
-    return counts
-}
-
-function project_find(
-    projects: readonly Project[],
-    key: ProjectKey | undefined,
-): Project | undefined {
-    assert(projects.length <= PROJECT_COUNT_MAX)
-    assert(key === undefined || key.length > 0)
-
-    if (key === undefined) return undefined
-
-    return projects.find((project) => project.key === key)
 }
 
 function state_initial(options: StateOptions): WorkspaceState {

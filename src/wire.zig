@@ -17,6 +17,7 @@ const assert = std.debug.assert;
 const Command = operation_module.Command;
 const Operation = operation_module.Operation;
 const Slot = Issue.Slot;
+
 pub const DecodeError = json.DecodeError;
 pub const WriteError = json.Writer.Error;
 
@@ -132,6 +133,11 @@ const LabelWire = struct {
     name: []const u8,
 };
 
+const ProjectDeleteWire = struct {
+    key: []const u8,
+    kind: Operation.Kind,
+};
+
 const ProjectWire = struct {
     key: []const u8,
     kind: Operation.Kind,
@@ -181,6 +187,7 @@ pub fn operation_decode(
         .label_create => .{ .label_create = (try label_decode(region, text)).name },
         .label_delete => .{ .label_delete = try name_of((try label_decode(region, text)).name) },
         .project_create => .{ .project_create = try project_create_decode(region, text) },
+        .project_delete => .{ .project_delete = try project_delete_decode(region, text) },
         .project_rename => .{ .project_rename = try project_rename_decode(region, text) },
     };
 
@@ -292,6 +299,17 @@ fn project_create_decode(
 
     if (wire.key.len > limits.input_length_max) return error.Mismatch;
     return .{ .key = wire.key, .name = wire.name };
+}
+
+fn project_delete_decode(region: *json.Region, text: []const u8) DecodeError!ProjectKey {
+    assert(text.len <= limits.text_bytes_max);
+    assert(region.used <= region.top);
+
+    var wire: ProjectDeleteWire = undefined;
+
+    try json.decode(ProjectDeleteWire, region, text, &wire, options_decode);
+
+    return ProjectKey.parse(wire.key) orelse error.Mismatch;
 }
 
 fn project_rename_decode(
@@ -427,6 +445,7 @@ pub fn operation_write(writer: *json.Writer, operation: *const Operation) WriteE
         .issue_delete => |*key| try field_string(writer, .issue, key.slice()),
         .label_create, .label_delete => {},
         .project_create => |*draft| try field_string(writer, .key, draft.key),
+        .project_delete => |*key| try field_string(writer, .key, key.slice()),
         .project_rename => |*rename| try field_string(writer, .key, rename.key.slice()),
     }
 
@@ -437,7 +456,7 @@ pub fn operation_write(writer: *json.Writer, operation: *const Operation) WriteE
         .label_delete => |*name| try field_string(writer, .name, name.slice()),
         .project_create => |*draft| try field_string(writer, .name, draft.name),
         .project_rename => |*rename| try field_string(writer, .name, rename.name),
-        .comment_add, .issue_change, .issue_create, .issue_delete => {},
+        .comment_add, .issue_change, .issue_create, .issue_delete, .project_delete => {},
     }
 
     try writer.object_end();
@@ -746,7 +765,8 @@ pub fn change_is_live(comptime Tracker: type, tracker: *const Tracker, change: *
         .comment_added => |sequence| tracker.history.comment_find(sequence) != null,
         .issue_saved => |*key| tracker.issues.find(key) != null,
         .label_saved => |*name| tracker.label_index(name) != null,
-        .issue_deleted, .label_deleted, .project_saved => true,
+        .project_saved => |*key| tracker.project_index(key) != null,
+        .issue_deleted, .label_deleted, .project_deleted => true,
     };
 }
 
@@ -772,6 +792,7 @@ pub fn change_write(
             try issue_write(Tracker, tracker, writer, tracker.issues.find(key).?);
         },
         .label_deleted, .label_saved, .project_saved => {},
+        .project_deleted => |*key| try field_string(writer, .key, key.slice()),
     }
 
     try field_string(writer, .kind, @tagName(change.subject));
@@ -786,7 +807,7 @@ pub fn change_write(
             try writer.key("project");
             try project_write(writer, tracker.projects.get(tracker.project_index(key).?));
         },
-        .comment_added, .issue_deleted, .issue_saved => {},
+        .comment_added, .issue_deleted, .issue_saved, .project_deleted => {},
     }
 
     try field_unsigned(writer, .sequence, change.sequence);

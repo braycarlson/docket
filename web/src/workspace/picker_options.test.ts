@@ -178,7 +178,7 @@ function context_build(request: ContextRequest): PickerContext {
     assert(request.query.length <= QUERY_LENGTH_MAX)
     assert(request.issue === undefined || request.issues.includes(request.issue))
 
-    return { ...request, labels: LABELS, projects: PROJECTS }
+    return { ...request, labels: LABELS, project: undefined, projects: PROJECTS }
 }
 
 function context_single(kind: PickerKind, issue: Issue): PickerContext {

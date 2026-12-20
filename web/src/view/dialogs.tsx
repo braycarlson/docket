@@ -7,6 +7,7 @@ import { WorkspaceContext } from '../workspace/workspace_context'
 import { IssueCreate } from './issue_create'
 import { Picker } from './picker'
 import { ProjectCreate } from './project_create'
+import { ProjectDelete } from './project_delete'
 import { ShortcutHelp } from './shortcut_help'
 
 
@@ -26,6 +27,9 @@ export function Dialogs(): JSX.Element {
                 </Match>
                 <Match when={workspace.state.dialog === 'project'}>
                     <ProjectCreate />
+                </Match>
+                <Match when={workspace.state.dialog === 'project_delete'}>
+                    <ProjectDelete />
                 </Match>
                 <Match when={workspace.state.dialog === 'help'}>
                     <ShortcutHelp />

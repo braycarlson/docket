@@ -53,6 +53,7 @@ pub const Outcome = union(enum) {
     label: Label.Name,
     label_deleted: Label.Name,
     project: ProjectKey,
+    project_deleted: ProjectKey,
 };
 
 const Change = union(Operation.IssueChange.Field) {
@@ -157,6 +158,7 @@ pub fn TrackerType(comptime capacity: Capacity) type {
                 .label_create => |name| verdict_of(tracker.label_create_problem(name)),
                 .label_delete => |*name| verdict_of(tracker.label_delete_problem(name)),
                 .project_create => |*draft| verdict_of(tracker.project_create_problem(draft)),
+                .project_delete => |*key| verdict_of(tracker.project_delete_problem(key)),
                 .project_rename => |*rename| verdict_of(tracker.project_rename_problem(rename)),
             };
         }
@@ -173,6 +175,7 @@ pub fn TrackerType(comptime capacity: Capacity) type {
                 .label_create => |name| tracker.label_create_apply(name),
                 .label_delete => |*name| tracker.label_delete_apply(command, name),
                 .project_create => |*draft| tracker.project_create_apply(command, draft),
+                .project_delete => |*key| tracker.project_delete_apply(command, key),
                 .project_rename => |*rename| tracker.project_rename_apply(rename),
             };
         }
@@ -435,6 +438,14 @@ pub fn TrackerType(comptime capacity: Capacity) type {
             }
 
             return null;
+        }
+
+        fn project_delete_problem(tracker: *const Tracker, key: *const ProjectKey) ?Problem {
+            assert(key.length > 0);
+            assert(tracker.projects.count <= limits.project_count_max);
+
+            if (tracker.project_index(key) != null) return null;
+            return Problem.init(.project, &.{ "Project ", key.slice(), " does not exist." });
         }
 
         fn project_rename_problem(
@@ -892,6 +903,47 @@ pub fn TrackerType(comptime capacity: Capacity) type {
             tracker.changes.push(.{ .project_saved = key });
 
             return .{ .project = key };
+        }
+
+        fn project_delete_apply(
+            tracker: *Tracker,
+            command: *const Command,
+            key: *const ProjectKey,
+        ) Outcome {
+            assert(key.length > 0);
+            assert(tracker.projects.count > 0);
+
+            for (0..capacity.issue_count_max + 1) |_| {
+                const slot = tracker.project_issue_first(key) orelse break;
+                const issue_key = tracker.issues.get(slot).key;
+
+                _ = tracker.delete_apply(command, &issue_key);
+            }
+
+            assert(tracker.project_issue_first(key) == null);
+
+            const index = tracker.project_index(key) orelse unreachable;
+            const projects = tracker.projects.slice_mutable();
+            const kept = projects[index + 1 ..];
+
+            std.mem.copyForwards(Project, projects[index .. projects.len - 1], kept);
+            tracker.projects.truncate(tracker.projects.count - 1);
+            tracker.changes.push(.{ .project_deleted = key.* });
+
+            assert(tracker.project_index(key) == null);
+
+            return .{ .project_deleted = key.* };
+        }
+
+        fn project_issue_first(tracker: *const Tracker, key: *const ProjectKey) ?Slot {
+            assert(key.length > 0);
+            assert(tracker.issues.count() <= capacity.issue_count_max);
+
+            for (tracker.issues.slice()) |slot| {
+                if (tracker.issues.get(slot).project.eql(key.slice())) return slot;
+            }
+
+            return null;
         }
 
         fn project_rename_apply(tracker: *Tracker, rename: *const Operation.ProjectRename) Outcome {
