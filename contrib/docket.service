@@ -1,0 +1,11 @@
+[Unit]
+Description=docket issue tracker on 127.0.0.1:4747
+
+[Service]
+ExecStart=%h/.local/bin/docket
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=default.target

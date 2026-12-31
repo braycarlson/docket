@@ -1,0 +1,10 @@
+extend-exclude = [
+    ".zig-cache/**",
+    "web/**",
+    "zig-out/**",
+]
+preview = true
+select = ["ALL"]
+
+[per-file-ignores]
+"src/simulation.zig" = ["TS005"]
